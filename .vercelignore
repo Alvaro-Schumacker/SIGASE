@@ -1,0 +1,13 @@
+# Nunca enviar para a Vercel
+.env
+.env.*
+1.1/
+data/
+Icones/
+__pycache__/
+web/node_modules/
+web/dist/
+public/
+*.zip
+*.rar
+*.7z

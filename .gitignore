@@ -29,3 +29,7 @@ data/legacy/
 # Protótipo React: dependências e build gerado
 web/node_modules/
 web/dist/
+
+# Vercel: pasta montada no build e configuração local da CLI
+public/
+.vercel/

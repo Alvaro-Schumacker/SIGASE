@@ -236,3 +236,29 @@ REVOKE ALL ON SEQUENCE public.app_users_id_seq, public.task_categories_id_seq, p
     public.personnel_id_seq, public.unit_personnel_id_seq, public.documents_id_seq,
     public.force_maps_id_seq, public.vacation_plan_id_seq, public.duty_scales_id_seq,
     public.notices_id_seq, public.audit_log_id_seq FROM anon, authenticated;
+
+-- 2.6: estado que ficava na memória do servidor passa para o banco (Vercel roda várias instâncias).
+-- Quem está com cada documento aberto no editor (expira sozinho, ver DocumentPresence no server.py).
+CREATE TABLE IF NOT EXISTS public.document_presence (
+    doc_id BIGINT NOT NULL REFERENCES public.documents(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL REFERENCES public.app_users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL DEFAULT '',
+    avatar_icon TEXT NOT NULL DEFAULT '',
+    since TEXT NOT NULL,
+    seen_at DOUBLE PRECISION NOT NULL,
+    PRIMARY KEY (doc_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_document_presence_seen ON public.document_presence (seen_at);
+-- Bloqueio de tentativas de login (chaves em hash, ver LoginThrottle no server.py).
+CREATE TABLE IF NOT EXISTS public.login_attempts (
+    key TEXT PRIMARY KEY,
+    failures INTEGER NOT NULL DEFAULT 0,
+    window_start DOUBLE PRECISION NOT NULL DEFAULT 0,
+    locked_until DOUBLE PRECISION NOT NULL DEFAULT 0
+);
+-- Quem salvou por último cada documento (aviso de conflito ao salvar).
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS updated_by_id BIGINT;
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS updated_by_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.document_presence ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.login_attempts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.document_presence, public.login_attempts FROM anon, authenticated;

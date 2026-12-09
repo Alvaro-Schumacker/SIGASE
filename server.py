@@ -19,7 +19,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 import posixpath
 
 BASE_DIR = Path(__file__).resolve().parent
-IS_HOSTED = "PORT" in os.environ
+# Hospedado (Render define PORT; Vercel define VERCEL=1): cookie Secure, HSTS e IP real do cliente.
+IS_HOSTED = "PORT" in os.environ or os.environ.get("VERCEL") == "1"
 # Only these files (plus anything under /assets/) are served as static content.
 # Everything else in the project folder (.env, server.py, .git, backups) stays private.
 # Versão clássica (index.html, app.js, styles.css na raiz do projeto) — agora em /classico/.
@@ -48,41 +49,56 @@ def _password_problem(password: str, login: str = "") -> str | None:
 
 
 class LoginThrottle:
-    """In-memory brute-force protection: locks a login/IP pair after repeated failures."""
+    """Proteção contra tentativa e erro de senha: bloqueia login+IP (e o IP) após falhas repetidas.
 
-    def __init__(self):
-        self._lock = threading.Lock()
-        self._failures: dict[tuple, list[float]] = {}
-        self._locked_until: dict[tuple, float] = {}
+    Fica no banco (tabela login_attempts), e não na memória, para valer entre instâncias do servidor
+    (a Vercel roda várias) e sobreviver a reinícios. As chaves são guardadas como hash.
+    """
 
-    def _prune(self, key, now):
-        recent = [stamp for stamp in self._failures.get(key, []) if now - stamp < LOGIN_WINDOW_SECONDS]
-        if recent:
-            self._failures[key] = recent
-        else:
-            self._failures.pop(key, None)
-        return recent
+    @staticmethod
+    def _keys(ip: str, login: str):
+        digest = lambda value: hashlib.sha256(value.encode("utf-8")).hexdigest()
+        return ((digest(f"pair|{ip}|{login}"), LOGIN_MAX_FAILURES), (digest(f"ip|{ip}"), LOGIN_IP_MAX_FAILURES))
 
     def retry_after(self, ip: str, login: str) -> int:
-        now = time.monotonic()
-        with self._lock:
-            waits = [self._locked_until.get(key, 0) - now for key in (("pair", ip, login), ("ip", ip))]
-            wait = max(waits)
-            return int(wait) + 1 if wait > 0 else 0
+        now = time.time()
+        try:
+            with connect_db() as db:
+                rows = [db.execute("SELECT locked_until FROM login_attempts WHERE key=?", (key,)).fetchone() for key, _ in self._keys(ip, login)]
+        except sqlite3.Error as error:
+            print(f"[SIGASE DB] Falha ao consultar bloqueio de login: {error}", flush=True)
+            return 0
+        wait = max([float(row["locked_until"] or 0) - now for row in rows if row] or [0])
+        return int(wait) + 1 if wait > 0 else 0
 
     def failure(self, ip: str, login: str) -> None:
-        now = time.monotonic()
-        with self._lock:
-            for key, limit in ((("pair", ip, login), LOGIN_MAX_FAILURES), (("ip", ip), LOGIN_IP_MAX_FAILURES)):
-                self._failures.setdefault(key, []).append(now)
-                if len(self._prune(key, now)) >= limit:
-                    self._locked_until[key] = now + LOGIN_LOCK_SECONDS
-                    self._failures.pop(key, None)
+        now = time.time()
+        try:
+            with connect_db() as db:
+                for key, limit in self._keys(ip, login):
+                    row = db.execute("SELECT failures, window_start FROM login_attempts WHERE key=?", (key,)).fetchone()
+                    failures = 1 if not row or now - float(row["window_start"] or 0) >= LOGIN_WINDOW_SECONDS else int(row["failures"]) + 1
+                    window_start = now if failures == 1 else float(row["window_start"])
+                    locked_until = now + LOGIN_LOCK_SECONDS if failures >= limit else 0
+                    if locked_until:
+                        failures = 0
+                    db.execute(
+                        "INSERT INTO login_attempts (key, failures, window_start, locked_until) VALUES (?,?,?,?) "
+                        "ON CONFLICT (key) DO UPDATE SET failures=excluded.failures, window_start=excluded.window_start, "
+                        "locked_until=CASE WHEN excluded.locked_until > 0 THEN excluded.locked_until ELSE login_attempts.locked_until END",
+                        (key, failures, window_start, locked_until),
+                    )
+                # Limpeza: entradas antigas sem bloqueio ativo.
+                db.execute("DELETE FROM login_attempts WHERE window_start < ? AND locked_until < ?", (now - LOGIN_WINDOW_SECONDS, now))
+        except sqlite3.Error as error:
+            print(f"[SIGASE DB] Falha ao registrar tentativa de login: {error}", flush=True)
 
     def success(self, ip: str, login: str) -> None:
-        with self._lock:
-            self._failures.pop(("pair", ip, login), None)
-            self._locked_until.pop(("pair", ip, login), None)
+        try:
+            with connect_db() as db:
+                db.execute("DELETE FROM login_attempts WHERE key=?", (self._keys(ip, login)[0][0],))
+        except sqlite3.Error as error:
+            print(f"[SIGASE DB] Falha ao limpar tentativas de login: {error}", flush=True)
 
 
 LOGIN_THROTTLE = LoginThrottle()
@@ -101,79 +117,50 @@ VACATION_SPLITS = {1: ("30",), 2: ("15+15", "20+10"), 3: ("10+10+10",)}
 
 
 class DocumentPresence:
-    """Quem está com cada documento aberto no editor e quem salvou por último.
+    """Quem está com cada documento aberto no editor.
 
-    Fica só na memória do servidor (não usa o banco): o editor avisa a cada ~15 s e a entrada
-    expira sozinha se a aba for fechada sem avisar. Se o servidor reiniciar, a lista se refaz no
-    próximo aviso de cada editor. O prazo é folgado porque o navegador atrasa os timers de abas
-    em segundo plano (até 1 aviso por minuto). A proteção contra sobrescrever trabalho é a checagem de
-    updated_at no salvamento; esta classe serve só para avisar as pessoas.
+    Fica no banco (tabela document_presence) para valer entre instâncias do servidor (a Vercel roda
+    várias) e sobreviver a reinícios. O editor avisa a cada ~20 s; a entrada expira sozinha se a aba
+    for fechada sem avisar. O prazo é folgado porque o navegador atrasa os timers de abas em segundo
+    plano (até 1 aviso por minuto). Quem salvou por último fica na própria linha do documento
+    (updated_by_id/updated_by_name), gravado junto com o salvamento.
     """
 
     TTL_SECONDS = 120
-    MAX_SAVES = 2000
-
-    def __init__(self):
-        self._lock = threading.Lock()
-        self._editing: dict[int, dict[int, dict]] = {}
-        self._saves: dict[int, dict] = {}
-
-    def _prune(self, now: float) -> None:
-        for doc_id in list(self._editing):
-            users = {uid: entry for uid, entry in self._editing[doc_id].items() if now - entry["seen"] <= self.TTL_SECONDS}
-            if users:
-                self._editing[doc_id] = users
-            else:
-                del self._editing[doc_id]
 
     @staticmethod
-    def _public(entry: dict) -> dict:
-        return {"user_id": entry["user_id"], "name": entry["name"], "avatar_icon": entry["avatar_icon"], "since": entry["since"]}
+    def _public(row) -> dict:
+        return {"user_id": row["user_id"], "name": row["name"], "avatar_icon": row["avatar_icon"] or "", "since": row["since"]}
 
-    def touch(self, doc_id: int, user) -> list[dict]:
+    def touch(self, db, doc_id: int, user) -> list[dict]:
         """Registra que o usuário está editando e devolve os OUTROS que estão no mesmo documento."""
-        now = time.monotonic()
-        with self._lock:
-            self._prune(now)
-            users = self._editing.setdefault(doc_id, {})
-            entry = users.get(user["id"])
-            if entry is None:
-                entry = {"user_id": user["id"], "name": user["display_name"], "avatar_icon": user.get("avatar_icon") or "", "since": datetime.now(timezone.utc).isoformat()}
-                users[user["id"]] = entry
-            entry["seen"] = now
-            return [self._public(e) for uid, e in users.items() if uid != user["id"]]
+        now = time.time()
+        db.execute("DELETE FROM document_presence WHERE seen_at < ?", (now - self.TTL_SECONDS,))
+        db.execute(
+            "INSERT INTO document_presence (doc_id, user_id, name, avatar_icon, since, seen_at) VALUES (?,?,?,?,?,?) "
+            "ON CONFLICT (doc_id, user_id) DO UPDATE SET seen_at=excluded.seen_at, name=excluded.name, avatar_icon=excluded.avatar_icon",
+            (doc_id, user["id"], user["display_name"], user.get("avatar_icon") or "", datetime.now(timezone.utc).isoformat(), now),
+        )
+        rows = db.execute("SELECT user_id, name, avatar_icon, since FROM document_presence WHERE doc_id=? AND user_id<>? ORDER BY since", (doc_id, user["id"])).fetchall()
+        return [self._public(row) for row in rows]
 
-    def leave(self, doc_id: int, user_id: int) -> None:
-        with self._lock:
-            users = self._editing.get(doc_id)
-            if users:
-                users.pop(user_id, None)
-                if not users:
-                    self._editing.pop(doc_id, None)
+    def leave(self, db, doc_id: int, user_id: int) -> None:
+        db.execute("DELETE FROM document_presence WHERE doc_id=? AND user_id=?", (doc_id, user_id))
 
-    def snapshot(self) -> dict[str, list[dict]]:
-        with self._lock:
-            self._prune(time.monotonic())
-            return {str(doc_id): [self._public(e) for e in users.values()] for doc_id, users in self._editing.items()}
+    def snapshot(self, db) -> dict[str, list[dict]]:
+        rows = db.execute("SELECT doc_id, user_id, name, avatar_icon, since FROM document_presence WHERE seen_at >= ? ORDER BY since", (time.time() - self.TTL_SECONDS,)).fetchall()
+        editing: dict[str, list[dict]] = {}
+        for row in rows:
+            editing.setdefault(str(row["doc_id"]), []).append(self._public(row))
+        return editing
 
-    def record_save(self, doc_id: int, updated_at, user) -> None:
-        with self._lock:
-            if len(self._saves) >= self.MAX_SAVES:
-                self._saves.clear()
-            self._saves[doc_id] = {"updated_at": str(updated_at), "user_id": user["id"] if user else None, "name": user["display_name"] if user else ""}
+    @staticmethod
+    def last_save(row) -> dict:
+        """Quem gravou a versão atual do documento (nome vazio em documentos salvos antes da 2.6)."""
+        return {"updated_at": str(row["updated_at"]), "user_id": row.get("updated_by_id"), "name": row.get("updated_by_name") or ""}
 
-    def last_save(self, doc_id: int, updated_at) -> dict:
-        """Quem gravou a versão `updated_at` (nome vazio se o servidor não sabe, ex.: depois de reiniciar)."""
-        with self._lock:
-            save = self._saves.get(doc_id)
-        if save and save["updated_at"] == str(updated_at):
-            return {"updated_at": str(updated_at), "user_id": save["user_id"], "name": save["name"]}
-        return {"updated_at": str(updated_at), "user_id": None, "name": ""}
-
-    def forget(self, doc_id: int) -> None:
-        with self._lock:
-            self._editing.pop(doc_id, None)
-            self._saves.pop(doc_id, None)
+    def forget(self, db, doc_id: int) -> None:
+        db.execute("DELETE FROM document_presence WHERE doc_id=?", (doc_id,))
 
 
 DOCUMENT_PRESENCE = DocumentPresence()
@@ -335,7 +322,7 @@ def connect_db() -> PostgresConnection:
     try:
         import psycopg
         from psycopg.rows import dict_row
-        connection = psycopg.connect(database_url, sslmode="require", prepare_threshold=None, row_factory=dict_row)
+        connection = psycopg.connect(database_url, sslmode="require", prepare_threshold=None, row_factory=dict_row, connect_timeout=10)
         connection.execute("SELECT set_config('sigase.actor_id', %s, true), set_config('sigase.actor_name', %s, true)", (getattr(REQUEST_ACTOR, "user_id", ""), getattr(REQUEST_ACTOR, "display_name", "")), prepare=False)
         return PostgresConnection(connection, psycopg)
     except ImportError as error:
@@ -805,7 +792,9 @@ class SigaseHandler(SimpleHTTPRequestHandler):
         if path == "/api/documents/presence":
             if not self._require_user():
                 return
-            self._json(200, {"editing": DOCUMENT_PRESENCE.snapshot()})
+            with connect_db() as db:
+                editing = DOCUMENT_PRESENCE.snapshot(db)
+            self._json(200, {"editing": editing})
             return
         if path == "/api/documents":
             if not self._require_user():
@@ -867,13 +856,15 @@ class SigaseHandler(SimpleHTTPRequestHandler):
                 self._require_user()
                 return
             with connect_db() as db:
-                row = db.execute("SELECT updated_at FROM documents WHERE id=?", (presence_id,)).fetchone()
+                row = db.execute("SELECT updated_at, updated_by_id, updated_by_name FROM documents WHERE id=?", (presence_id,)).fetchone()
+                if not row:
+                    DOCUMENT_PRESENCE.forget(db, presence_id)
+                else:
+                    others = DOCUMENT_PRESENCE.touch(db, presence_id, current)
             if not row:
-                DOCUMENT_PRESENCE.forget(presence_id)
                 self._json(404, {"error": "Documento não encontrado.", "code": "document_missing"})
                 return
-            others = DOCUMENT_PRESENCE.touch(presence_id, current)
-            self._json(200, {"editors": others, "saved": DOCUMENT_PRESENCE.last_save(presence_id, row["updated_at"])})
+            self._json(200, {"editors": others, "saved": DOCUMENT_PRESENCE.last_save(row)})
             return
         if path == "/api/tasks":
             if not self._require_area("tasks"):
@@ -1234,7 +1225,8 @@ class SigaseHandler(SimpleHTTPRequestHandler):
                 return
             try:
                 with connect_db() as db:
-                    cur = db.execute("INSERT INTO documents (kind, bulletin_number, document_date, data_json, updated_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)", (record["kind"], record["bulletin_number"], record["document_date"], json.dumps(record["data"], ensure_ascii=False)))
+                    author = self._current_user_record() or {}
+                    cur = db.execute("INSERT INTO documents (kind, bulletin_number, document_date, data_json, updated_by_id, updated_by_name, updated_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)", (record["kind"], record["bulletin_number"], record["document_date"], json.dumps(record["data"], ensure_ascii=False), author.get("id"), author.get("display_name") or ""))
                     row = db.execute("SELECT * FROM documents WHERE id=?", (cur.lastrowid,)).fetchone()
             except sqlite3.Error as error:
                 print(f"[SIGASE DB] Falha ao criar documento: {error}", flush=True)
@@ -1243,7 +1235,6 @@ class SigaseHandler(SimpleHTTPRequestHandler):
                 else:
                     self._json(503, {"error": "Não foi possível salvar o documento no banco de dados. Verifique a conexão com o Supabase e o log do servidor."})
                 return
-            DOCUMENT_PRESENCE.record_save(row["id"], row["updated_at"], self._current_user_record())
             self._json(201, {"document": self._document_record(row)})
             return
         if path == "/api/force-maps":
@@ -1621,7 +1612,7 @@ class SigaseHandler(SimpleHTTPRequestHandler):
                 with connect_db() as db:
                     # FOR UPDATE: dois salvamentos ao mesmo tempo esperam um pelo outro, e o segundo
                     # enxerga o updated_at novo, caindo no conflito em vez de sobrescrever.
-                    previous = db.execute("SELECT kind, updated_at FROM documents WHERE id=? FOR UPDATE", (document_id,)).fetchone()
+                    previous = db.execute("SELECT kind, updated_at, updated_by_id, updated_by_name FROM documents WHERE id=? FOR UPDATE", (document_id,)).fetchone()
                     if not previous:
                         self._json(404, {"error": "Documento não encontrado.", "code": "document_missing"})
                         return
@@ -1630,7 +1621,7 @@ class SigaseHandler(SimpleHTTPRequestHandler):
                         return
                     if base_version is not None and base_version != str(previous["updated_at"]):
                         latest = db.execute("SELECT * FROM documents WHERE id=?", (document_id,)).fetchone()
-                        saved = DOCUMENT_PRESENCE.last_save(document_id, previous["updated_at"])
+                        saved = DOCUMENT_PRESENCE.last_save(previous)
                         who = saved["name"] or "Outra pessoa"
                         self._json(409, {
                             "error": f"{who} salvou este documento enquanto você editava. Nada foi sobrescrito.",
@@ -1639,7 +1630,8 @@ class SigaseHandler(SimpleHTTPRequestHandler):
                             "saved": saved,
                         })
                         return
-                    cur = db.execute("UPDATE documents SET kind=?, bulletin_number=?, document_date=?, data_json=?, updated_at=CURRENT_TIMESTAMP WHERE id=?", (record["kind"], record["bulletin_number"], record["document_date"], json.dumps(record["data"], ensure_ascii=False), document_id))
+                    author = self._current_user_record() or {}
+                    cur = db.execute("UPDATE documents SET kind=?, bulletin_number=?, document_date=?, data_json=?, updated_by_id=?, updated_by_name=?, updated_at=CURRENT_TIMESTAMP WHERE id=?", (record["kind"], record["bulletin_number"], record["document_date"], json.dumps(record["data"], ensure_ascii=False), author.get("id"), author.get("display_name") or "", document_id))
                     row = db.execute("SELECT * FROM documents WHERE id=?", (document_id,)).fetchone()
             except sqlite3.Error as error:
                 print(f"[SIGASE DB] Falha ao atualizar documento: {error}", flush=True)
@@ -1651,7 +1643,6 @@ class SigaseHandler(SimpleHTTPRequestHandler):
             if not cur.rowcount or row is None:
                 self._json(404, {"error": "Documento não encontrado."})
                 return
-            DOCUMENT_PRESENCE.record_save(document_id, row["updated_at"], self._current_user_record())
             self._json(200, {"document": self._document_record(row)})
             return
         if path.startswith("/api/force-maps/"):
@@ -1772,7 +1763,8 @@ class SigaseHandler(SimpleHTTPRequestHandler):
             if not current:
                 self._require_user()
                 return
-            DOCUMENT_PRESENCE.leave(presence_id, current["id"])
+            with connect_db() as db:
+                DOCUMENT_PRESENCE.leave(db, presence_id, current["id"])
             self._json(200, {"ok": True})
             return
         if path.startswith("/api/documents/"):
@@ -1793,7 +1785,8 @@ class SigaseHandler(SimpleHTTPRequestHandler):
             if not cur.rowcount:
                 self._json(404, {"error": "Documento não encontrado."})
                 return
-            DOCUMENT_PRESENCE.forget(item_id)
+            with connect_db() as db:
+                DOCUMENT_PRESENCE.forget(db, item_id)
             self._json(200, {"ok": True})
             return
         if path.startswith("/api/service-scales/"):
