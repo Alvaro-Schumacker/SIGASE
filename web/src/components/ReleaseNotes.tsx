@@ -6,14 +6,13 @@ import { api } from '../api';
 
 /** Notas da versão: aparecem uma vez por usuário (ciência registrada no banco, como na versão atual). */
 export const RELEASE = {
-  version: '2.5.0',
-  title: 'Importação de planilhas',
+  version: '2.6.0',
+  title: 'SIGASE agora no Brasil',
   entries: [
-    'Plano de férias: importe a planilha .xlsx inteira, sem lançar um por um.',
-    'Dados da Unidade: importe a planilha da bateria; cria novos cadastros e completa os existentes.',
-    'Tela de conferência antes de gravar: militar, datas, parcelas e cada dado que vai mudar.',
-    'Erros de digitação comuns são corrigidos ou apontados (ano das datas, CPF, telefone, filiação).',
-    'Reimportar a mesma planilha não duplica nada.',
+    'Servidor e banco de dados em São Paulo: páginas e salvamentos bem mais rápidos.',
+    'Fim da espera longa no primeiro acesso do dia.',
+    'Endereço novo: sigase.vercel.app (salve nos favoritos).',
+    'Aviso de quem está editando e de quem salvou por último continuam funcionando, agora guardados no banco.',
   ],
 };
 
