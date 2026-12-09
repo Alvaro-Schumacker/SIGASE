@@ -21,8 +21,10 @@ import App from './App';
 dayjs.extend(customParseFormat);
 dayjs.locale('pt-br');
 
+// Sem recarregar todas as listas a cada volta de foco da janela (eram vários pedidos e re-renderizações de
+// uma vez). Tarefas e avisos continuam se atualizando sozinhos (refetchInterval), e só com a aba visível.
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 1 } },
+  defaultOptions: { queries: { refetchOnWindowFocus: false, staleTime: 30_000, retry: 1 } },
 });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

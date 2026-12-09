@@ -144,7 +144,7 @@ export function UserFormModal({ opened, onClose, user }: Props) {
                       transform: active ? 'scale(1.06)' : undefined,
                     }}
                   >
-                    <Avatar src={`/assets/icons/profiles/${icon}`} size={44} radius="xl" />
+                    <Avatar src={`/assets/icons/profiles/128/${icon}`} size={44} radius="xl" />
                   </UnstyledButton>
                 );
               })}

@@ -127,7 +127,7 @@ export function AppLayout() {
                   variant="light"
                   label={item.label}
                   style={navStyle}
-                  leftSection={<img className="nav-icon" src={`/assets/icons/menu/${item.icon}.png`} alt="" />}
+                  leftSection={<img className="nav-icon" src={`/assets/icons/menu/64/${item.icon}.png`} alt="" />}
                   rightSection={
                     count ? (
                       <Badge size="sm" variant="filled" circle={count < 10}>

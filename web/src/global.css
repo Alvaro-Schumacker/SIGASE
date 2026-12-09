@@ -44,8 +44,9 @@ body {
 /* ---------- estrutura ---------- */
 
 .glass-header {
-  background: light-dark(rgba(255, 255, 255, 0.82), rgba(36, 36, 36, 0.82));
-  backdrop-filter: saturate(1.4) blur(10px);
+  /* Fundo sólido: o efeito de vidro (backdrop-filter) obrigava o navegador a refazer o desfoque da barra
+     a cada quadro ao rolar a página, o que derrubava o FPS em computadores mais simples. */
+  background: var(--mantine-color-body);
 }
 
 .user-card {

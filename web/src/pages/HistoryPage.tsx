@@ -78,7 +78,7 @@ export function HistoryPage() {
             <Stack gap="sm">
               {online.map((u) => (
                 <Group key={u.id} gap="sm">
-                  <Indicator color="green" size={10} offset={4} position="bottom-end" withBorder processing>
+                  <Indicator color="green" size={10} offset={4} position="bottom-end" withBorder>
                     <UserAvatar name={u.display_name} icon={u.avatar_icon} size={34} />
                   </Indicator>
                   <Text size="sm" fw={600}>

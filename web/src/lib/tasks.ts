@@ -67,4 +67,5 @@ export const initials = (name: string) =>
     .map((part) => part[0]?.toUpperCase())
     .join('') || '?';
 
-export const profileIconSrc = (icon?: string) => (icon ? `/assets/icons/profiles/${icon}` : undefined);
+// Versão de 128 px (as originais têm 256 px e aparecem em avatares de 26 a 44 px).
+export const profileIconSrc = (icon?: string) => (icon ? `/assets/icons/profiles/128/${icon}` : undefined);

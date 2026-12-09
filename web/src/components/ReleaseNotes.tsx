@@ -37,7 +37,7 @@ export function ReleaseNotes() {
     <Popover opened={opened} onChange={setOpened} width={320} position="bottom-end" shadow="lg" radius="lg" withArrow>
       <Popover.Target>
         <Tooltip label="Novidades" disabled={opened}>
-          <Indicator disabled={!unread} color="brass" size={9} offset={6} processing>
+          <Indicator disabled={!unread} color="brass" size={9} offset={6}>
             <ActionIcon variant="default" size="lg" aria-label="Novidades da versão" onClick={() => setOpened((o) => !o)}>
               <IconSparkles size={18} />
             </ActionIcon>

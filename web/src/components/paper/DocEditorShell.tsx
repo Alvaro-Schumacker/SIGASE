@@ -31,7 +31,10 @@ export function DocEditorShell({ opened, eyebrow, title, dirty, saving, submitLa
   const newer = !!saved && !!loaded?.updated_at && saved.updated_at !== loaded.updated_at;
   const savedBy = !saved ? '' : saved.user_id === me.id ? 'Você (em outra janela)' : saved.name || 'Outra pessoa';
 
-  // Trava a rolagem da página de fundo e permite salvar com Ctrl+S.
+  // Trava a rolagem da página de fundo e permite salvar com Ctrl+S. Roda só ao abrir/fechar o editor
+  // (antes rodava a cada tecla digitada, mexendo no estilo da página inteira); o atalho usa sempre a
+  // versão mais recente de save() pela referência.
+  const saveRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (!opened) return;
     const prev = document.body.style.overflow;
@@ -39,7 +42,7 @@ export function DocEditorShell({ opened, eyebrow, title, dirty, saving, submitLa
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        save();
+        saveRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -47,7 +50,7 @@ export function DocEditorShell({ opened, eyebrow, title, dirty, saving, submitLa
       document.body.style.overflow = prev;
       window.removeEventListener('keydown', onKey);
     };
-  });
+  }, [opened]);
 
   const save = () => {
     onSave();
@@ -60,6 +63,8 @@ export function DocEditorShell({ opened, eyebrow, title, dirty, saving, submitLa
       }
     }, 80);
   };
+
+  saveRef.current = save;
 
   const cancel = () =>
     dirty
