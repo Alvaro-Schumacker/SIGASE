@@ -1,13 +1,14 @@
-# Nunca enviar para a Vercel
+# Nunca enviar para a Vercel. A barra inicial limita à raiz do projeto
+# (sem ela, "data/" também excluiria web/src/data, que é código da tela).
 .env
 .env.*
-1.1/
-data/
-Icones/
+/1.1/
+/data/
+/Icones/
 __pycache__/
-web/node_modules/
-web/dist/
-public/
+/web/node_modules/
+/web/dist/
+/public/
 *.zip
 *.rar
 *.7z
