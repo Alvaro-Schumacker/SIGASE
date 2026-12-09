@@ -1,5 +1,12 @@
 # Migração do SIGASE para São Paulo (Supabase + Vercel)
 
+> **Concluída em 09/12/2026.** Produção: https://sigase.vercel.app (Vercel `gru1`, branch `main`) com o banco
+> **Sigase-Db-BR** (Supabase `sa-east-1`). O Render foi suspenso e o banco antigo **SIGASE-db** (Canadá) pausado,
+> sem gravações depois da cópia. Medido após a troca: consulta ao banco ~350 ms (antes ~930 ms), página ~130 ms
+> (antes ~490 ms), sem a espera de 20 s+ do primeiro acesso.
+>
+> Pendente: apagar o SIGASE-db depois de 1 a 2 semanas sem problemas e remover `SUPABASE_DATABASE_ANTIGO_URL` do `.env`.
+
 **Objetivo:** servidor e banco na mesma região (São Paulo), perto da seção.
 
 | | Hoje | Depois |
