@@ -13,7 +13,8 @@
   },
   "redirects": [
     { "source": "/novo", "destination": "/", "permanent": true },
-    { "source": "/novo/:path*", "destination": "/", "permanent": true },
+    { "source": "/novo/", "destination": "/", "permanent": true },
+    { "source": "/novo/:path+", "destination": "/", "permanent": true },
     { "source": "/classico", "destination": "/classico/", "permanent": true }
   ],
   "rewrites": [
