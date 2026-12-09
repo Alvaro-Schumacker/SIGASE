@@ -5,8 +5,9 @@ Uso (na pasta do projeto):
     python scripts/copiar_banco.py               # copia (apaga e regrava os dados do DESTINO)
 
 Endereços (variáveis de ambiente ou .env):
-    ORIGEM_DATABASE_URL   banco atual (padrão: SUPABASE_DATABASE_URL do .env)
-    DESTINO_DATABASE_URL  banco novo  (padrão: SUPABASE_DATABASE_URL_BR do .env)
+    ORIGEM_DATABASE_URL   banco atual (ou SUPABASE_DATABASE_ANTIGO_URL; padrão: SUPABASE_DATABASE_URL do .env)
+    DESTINO_DATABASE_URL  banco novo  (padrão: SUPABASE_DATABASE_URL_BR; com ORIGEM_DATABASE_URL definida,
+                          o SUPABASE_DATABASE_URL do .env é o destino)
 
 Cuidados:
 - a origem é aberta SOMENTE LEITURA (o Postgres recusa qualquer gravação nela);
@@ -81,8 +82,15 @@ def fk_order(conn, names: list[str]) -> list[str]:
 
 def main() -> None:
     load_env()
-    origem = os.environ.get("ORIGEM_DATABASE_URL") or os.environ.get("SUPABASE_DATABASE_URL", "")
-    destino = os.environ.get("DESTINO_DATABASE_URL") or os.environ.get("SUPABASE_DATABASE_URL_BR", "")
+    if not os.environ.get("ORIGEM_DATABASE_URL") and os.environ.get("SUPABASE_DATABASE_ANTIGO_URL"):
+        os.environ["ORIGEM_DATABASE_URL"] = os.environ["SUPABASE_DATABASE_ANTIGO_URL"]
+    if os.environ.get("ORIGEM_DATABASE_URL"):
+        # .env já trocado para o banco novo: SUPABASE_DATABASE_URL é o destino e ORIGEM_DATABASE_URL o antigo.
+        origem = os.environ["ORIGEM_DATABASE_URL"]
+        destino = os.environ.get("DESTINO_DATABASE_URL") or os.environ.get("SUPABASE_DATABASE_URL_BR") or os.environ.get("SUPABASE_DATABASE_URL", "")
+    else:
+        origem = os.environ.get("SUPABASE_DATABASE_URL", "")
+        destino = os.environ.get("DESTINO_DATABASE_URL") or os.environ.get("SUPABASE_DATABASE_URL_BR", "")
     if not origem or not destino:
         raise SystemExit("Defina ORIGEM_DATABASE_URL e DESTINO_DATABASE_URL (ou SUPABASE_DATABASE_URL e SUPABASE_DATABASE_URL_BR no .env).")
     if host_of(origem) == host_of(destino) and origem.split("@")[-1] == destino.split("@")[-1]:
