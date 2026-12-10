@@ -23,7 +23,7 @@ export function LoginPage() {
             )}
           >
             <Stack gap="md">
-              <Image src="/assets/brand/sigase-logo.png" h={64} w="auto" fit="contain" alt="SIGASE" mx="auto" />
+              <Image src="/assets/brand/sigase-logo-sm.png" h={64} w="auto" fit="contain" alt="SIGASE" mx="auto" />
               <Text c="dimmed" ta="center" size="sm">
                 Entre com suas credenciais para acessar o sistema.
               </Text>

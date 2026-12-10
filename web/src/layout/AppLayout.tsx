@@ -74,7 +74,7 @@ export function AppLayout() {
         <Group h="100%" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
             <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Abrir menu" />
-            <Image className="brand-logo" src="/assets/brand/sigase-logo.png" h={30} w="auto" fit="contain" alt="SIGASE" />
+            <Image className="brand-logo" src="/assets/brand/sigase-logo-sm.png" h={30} w="auto" fit="contain" alt="SIGASE" />
           </Group>
           <Group gap="xs" wrap="nowrap">
             <Button component="a" href="/classico/" variant="subtle" color="gray" size="xs" rightSection={<IconExternalLink size={14} />} visibleFrom="sm">
