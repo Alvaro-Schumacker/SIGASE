@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api';
 import type { Paper } from '../lib/print';
-import { adiantamentoStyles, aditamentoPrintStyles, fatdPrintStyles, framedPrintStyles, printStyles, printTitleOverrides, prorrogacaoStyles, renderDocumentMarkup } from '../print/legacy';
+import { adiantamentoStyles, aditamentoPrintStyles, compensacaoStyles, fatdPrintStyles, framedPrintStyles, printStyles, printTitleOverrides, prorrogacaoStyles, renderDocumentMarkup } from '../print/legacy';
 
-export type DocKind = 'aditamento' | 'pernoite' | 'fatd' | 'prorrogacao' | 'adiantamento13';
+export type DocKind = 'aditamento' | 'pernoite' | 'fatd' | 'prorrogacao' | 'adiantamento13' | 'compensacao';
 
 export interface DocumentRecord {
   id: number;
@@ -16,7 +16,7 @@ export interface DocumentRecord {
   data: any;
 }
 
-export const isRequirement = (kind: DocKind) => kind === 'prorrogacao' || kind === 'adiantamento13';
+export const isRequirement = (kind: DocKind) => kind === 'prorrogacao' || kind === 'adiantamento13' || kind === 'compensacao';
 
 export const KIND_INFO: Record<DocKind, { title: string; short: string; subtitle: string; label: string; symbol: string }> = {
   aditamento: { title: 'Aditamentos', short: 'Aditamento', subtitle: 'Registro para cada dia de expediente.', label: 'aditamento', symbol: 'A' },
@@ -24,6 +24,7 @@ export const KIND_INFO: Record<DocKind, { title: string; short: string; subtitle
   fatd: { title: 'FATD', short: 'FATD', subtitle: 'Formulários de apuração de transgressão disciplinar.', label: 'FATD', symbol: 'F' },
   prorrogacao: { title: 'Prorrogação de tempo de serviço', short: 'Prorrogação', subtitle: 'Requerimento e informação em três páginas.', label: 'requerimento', symbol: 'R' },
   adiantamento13: { title: 'Adiantamento de 13º salário', short: 'Adiantamento 13º', subtitle: 'Requerimento de adiantamento da primeira parcela do décimo terceiro salário.', label: 'requerimento', symbol: '13' },
+  compensacao: { title: 'Compensação pecuniária', short: 'Compensação', subtitle: 'Requerimento do militar licenciado e informação da Seção de Pessoal, em três páginas.', label: 'requerimento', symbol: 'CP' },
 };
 
 /** Próximo número sequencial a partir dos documentos salvos (mesma regra da versão atual). */
@@ -35,6 +36,7 @@ export function documentRef(d: DocumentRecord, longDateFn: (v: string, weekday?:
   if (d.kind === 'fatd') return `Processo ${d.bulletin_number}`;
   if (d.kind === 'prorrogacao') return `Info nº ${d.bulletin_number} · ${who}`;
   if (d.kind === 'adiantamento13') return `Requerimento EB ${d.bulletin_number} · ${who}`;
+  if (d.kind === 'compensacao') return `Compensação nº ${d.bulletin_number} · ${who}`;
   if (d.kind === 'pernoite') return `Revista do recolher · ${longDateFn(d.data?.serviceDate || d.document_date, false)}`;
   return `Boletim Nr ${d.bulletin_number}`;
 }
@@ -55,7 +57,7 @@ export const REQUIREMENT_CATEGORIES = ['Sargentos Carreira', 'Sargentos Temporá
 export function documentPaper(doc: DocumentRecord): Paper {
   const markup = renderDocumentMarkup(doc);
   const req = isRequirement(doc.kind);
-  const css = `${printStyles}${printTitleOverrides}${req ? prorrogacaoStyles : ''}${doc.kind === 'adiantamento13' ? adiantamentoStyles : ''}${doc.kind === 'aditamento' ? aditamentoPrintStyles : ''}${doc.kind === 'aditamento' || doc.kind === 'pernoite' ? framedPrintStyles : ''}${doc.kind === 'fatd' ? fatdPrintStyles : ''}html,body{margin:0;padding:0;background:#fff}`;
+  const css = `${printStyles}${printTitleOverrides}${req ? prorrogacaoStyles : ''}${doc.kind === 'adiantamento13' ? adiantamentoStyles : ''}${doc.kind === 'compensacao' ? compensacaoStyles : ''}${doc.kind === 'aditamento' ? aditamentoPrintStyles : ''}${doc.kind === 'aditamento' || doc.kind === 'pernoite' ? framedPrintStyles : ''}${doc.kind === 'fatd' ? fatdPrintStyles : ''}html,body{margin:0;padding:0;background:#fff}`;
   return {
     body: markup,
     css,

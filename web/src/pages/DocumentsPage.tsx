@@ -18,7 +18,7 @@ export function RequirementsPage() {
   const me = useCurrentUser();
   return (
     <DocumentArchive
-      kinds={['prorrogacao', 'adiantamento13']}
+      kinds={['prorrogacao', 'adiantamento13', 'compensacao']}
       title="Requerimentos"
       eyebrow="Documentos de pessoal"
       subtitle="Crie, arquive e imprima requerimentos da unidade."

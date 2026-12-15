@@ -6,13 +6,13 @@ import { api } from '../api';
 
 /** Notas da versão: aparecem uma vez por usuário (ciência registrada no banco, como na versão atual). */
 export const RELEASE = {
-  version: '2.6.0',
-  title: 'SIGASE agora no Brasil',
+  version: '2.7.0',
+  title: 'Requerimento de compensação pecuniária',
   entries: [
-    'Servidor e banco de dados em São Paulo: páginas e salvamentos bem mais rápidos.',
-    'Fim da espera longa no primeiro acesso do dia.',
-    'Endereço novo: sigase.vercel.app (salve nos favoritos).',
-    'Aviso de quem está editando e de quem salvou por último continuam funcionando, agora guardados no banco.',
+    'Novo tipo em Requerimentos: Compensação pecuniária, com o requerimento do militar e a informação da Seção de Pessoal.',
+    'Identidade, CPF, PREC/CP, filiação e endereço vêm da ficha do efetivo; a data de praça vem do último requerimento de prorrogação.',
+    'Licenciamento já sugerido para o último dia do próximo fevereiro, e o quadro de prorrogações é montado sozinho.',
+    'Forma de recebimento em uma só vez ou em parcelas, e assinatura do comandante editável, com opção “respondendo”.',
   ],
 };
 

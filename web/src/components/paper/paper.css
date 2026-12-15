@@ -195,3 +195,7 @@
   font-size: 13px;
 }
 .person-option:hover { background: var(--mantine-color-sigase-light); }
+
+/* Compensação pecuniária: "( )" / "(x)" da forma de recebimento, clicáveis na folha. */
+.comp-mark { display: inline; border: 0; border-radius: 3px; background: transparent; color: #111; padding: 0 1px; font: inherit; line-height: inherit; cursor: pointer; }
+.comp-mark:hover { outline: 1px dashed #8a9a8a; }

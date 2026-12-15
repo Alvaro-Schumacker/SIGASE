@@ -111,7 +111,8 @@ SCALE_REST_PREFIX = "__FOLGA_MANUAL__::"
 PROFILE_ICONS = {"01_soldado_camuflado.png", "02_soldado_tatico.png", "03_oficial_marinha.png", "04_oficial_marinha_branca.png", "05_soldado_mascara_gas.png", "06_atirador_furtivo.png", "07_soldado_colete.png", "08_soldado_infantaria.png", "09_operador_noturno.png", "10_policial.png", "11_tanque.png", "12_helicoptero.png", "13_caca.png", "14_navio.png", "15_obus.png", "16_cao_militar.png", "17_paraquedas.png", "18_medalha.png", "19_mapa.png", "20_radio_e_binomio.png"}
 REQUEST_ACTOR = threading.local()
 EDIT_AREAS = {"tasks", "unit", "scales", "documents", "requirements", "force_maps", "vacation"}
-REQUIREMENT_KINDS = {"prorrogacao", "adiantamento13"}
+REQUIREMENT_KINDS = {"prorrogacao", "adiantamento13", "compensacao"}
+DOCUMENT_KINDS = {"aditamento", "pernoite", "fatd"} | REQUIREMENT_KINDS
 # Divisões aceitas das férias (dias de cada parcela). O desconto em férias sai da última parcela.
 VACATION_SPLITS = {1: ("30",), 2: ("15+15", "20+10"), 3: ("10+10+10",)}
 
@@ -800,7 +801,7 @@ class SigaseHandler(SimpleHTTPRequestHandler):
             if not self._require_user():
                 return
             kind = parse_qs(urlparse(self.path).query).get("kind", [None])[0]
-            if kind not in ("aditamento", "pernoite", "fatd", "prorrogacao", "adiantamento13"):
+            if kind not in DOCUMENT_KINDS:
                 self._json(400, {"error": "Selecione a área documental."})
                 return
             with connect_db() as db:
@@ -2190,7 +2191,7 @@ class SigaseHandler(SimpleHTTPRequestHandler):
     @staticmethod
     def _validate_document(data: dict) -> tuple[dict, str | None]:
         kind = data.get("kind")
-        if kind not in ("aditamento", "pernoite", "fatd", "prorrogacao", "adiantamento13"):
+        if kind not in DOCUMENT_KINDS:
             return {}, "Tipo documental inválido."
         number = data.get("bulletin_number")
         if not isinstance(number, str) or not number.strip() or len(number.strip()) > 30:
