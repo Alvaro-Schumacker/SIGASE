@@ -5,7 +5,7 @@ export function DocumentsPage() {
   const me = useCurrentUser();
   return (
     <DocumentArchive
-      kinds={['aditamento', 'pernoite', 'fatd']}
+      kinds={['aditamento', 'pernoite', 'fatd', 'nadaconsta']}
       title="Aditamentos e pernoites"
       eyebrow="Documentos de serviço"
       subtitle="Preencha, arquive, revise e imprima os documentos diários."

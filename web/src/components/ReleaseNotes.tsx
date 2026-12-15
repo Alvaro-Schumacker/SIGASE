@@ -6,13 +6,13 @@ import { api } from '../api';
 
 /** Notas da versão: aparecem uma vez por usuário (ciência registrada no banco, como na versão atual). */
 export const RELEASE = {
-  version: '2.7.0',
-  title: 'Requerimento de compensação pecuniária',
+  version: '2.8.0',
+  title: 'Nada consta',
   entries: [
-    'Novo tipo em Requerimentos: Compensação pecuniária, com o requerimento do militar e a informação da Seção de Pessoal.',
-    'Identidade, CPF, PREC/CP, filiação e endereço vêm da ficha do efetivo; a data de praça vem do último requerimento de prorrogação.',
-    'Licenciamento já sugerido para o último dia do próximo fevereiro, e o quadro de prorrogações é montado sozinho.',
-    'Forma de recebimento em uma só vez ou em parcelas, e assinatura do comandante editável, com opção “respondendo”.',
+    'Novo documento em Documentos: Nada consta, para a liberação do militar nas repartições.',
+    'Posto/graduação e nome completo vêm da ficha do efetivo, com o nome de guerra em negrito.',
+    'A lista de repartições pode ser editada na própria folha: renomear, inserir, remover e mudar a ordem.',
+    'O ano da data é escolhido na folha; o novo nada consta repete a lista do último salvo.',
   ],
 };
 

@@ -19,6 +19,7 @@ import { AdiantamentoEditor } from '../paper/AdiantamentoEditor';
 import { FatdEditor } from '../paper/FatdEditor';
 import { ProrrogacaoEditor } from '../paper/ProrrogacaoEditor';
 import { CompensacaoEditor } from '../paper/CompensacaoEditor';
+import { NadaConstaEditor } from '../paper/NadaConstaEditor';
 import { PernoiteEditor } from '../paper/PernoiteEditor';
 
 interface Props {
@@ -29,7 +30,7 @@ interface Props {
   canEdit: boolean;
 }
 
-const KIND_COLOR: Record<DocKind, string> = { aditamento: 'sigase', pernoite: 'blue', fatd: 'red', prorrogacao: 'grape', adiantamento13: 'brass', compensacao: 'teal' };
+const KIND_COLOR: Record<DocKind, string> = { aditamento: 'sigase', pernoite: 'blue', fatd: 'red', prorrogacao: 'grape', adiantamento13: 'brass', compensacao: 'teal', nadaconsta: 'cyan' };
 
 export function DocumentArchive({ kinds, title, eyebrow, subtitle, canEdit }: Props) {
   const qc = useQueryClient();
@@ -276,6 +277,7 @@ export function DocumentArchive({ kinds, title, eyebrow, subtitle, canEdit }: Pr
         {kind === 'pernoite' && <PernoiteEditor opened={formOpen} onClose={closeForm} key={editorKey} existing={editing} saved={docs} />}
         {kind === 'fatd' && <FatdEditor opened={formOpen} onClose={closeForm} key={editorKey} existing={editing} saved={docs} />}
         {kind === 'prorrogacao' && <ProrrogacaoEditor opened={formOpen} onClose={closeForm} key={editorKey} existing={editing} saved={docs} />}
+        {kind === 'nadaconsta' && <NadaConstaEditor opened={formOpen} onClose={closeForm} key={editorKey} existing={editing} saved={docs} />}
         {kind === 'compensacao' && <CompensacaoEditor opened={formOpen} onClose={closeForm} key={editorKey} existing={editing} saved={docs} />}
         {kind === 'adiantamento13' && <AdiantamentoEditor opened={formOpen} onClose={closeForm} key={editorKey} existing={editing} saved={docs} />}
       </EditSessionContext.Provider>

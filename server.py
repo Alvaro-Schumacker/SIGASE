@@ -112,7 +112,7 @@ PROFILE_ICONS = {"01_soldado_camuflado.png", "02_soldado_tatico.png", "03_oficia
 REQUEST_ACTOR = threading.local()
 EDIT_AREAS = {"tasks", "unit", "scales", "documents", "requirements", "force_maps", "vacation"}
 REQUIREMENT_KINDS = {"prorrogacao", "adiantamento13", "compensacao"}
-DOCUMENT_KINDS = {"aditamento", "pernoite", "fatd"} | REQUIREMENT_KINDS
+DOCUMENT_KINDS = {"aditamento", "pernoite", "fatd", "nadaconsta"} | REQUIREMENT_KINDS
 # Divisões aceitas das férias (dias de cada parcela). O desconto em férias sai da última parcela.
 VACATION_SPLITS = {1: ("30",), 2: ("15+15", "20+10"), 3: ("10+10+10",)}
 

@@ -15,7 +15,7 @@ interface Props {
   editingBy?: string;
 }
 
-const EYEBROW = { fatd: 'FATD · Processo', prorrogacao: 'Requerimento · Informação nº', adiantamento13: 'Requerimento · Adiantamento de 13º', compensacao: 'Requerimento · Compensação pecuniária nº', aditamento: 'Documento · Boletim Nr', pernoite: 'Documento · Boletim Nr' } as const;
+const EYEBROW = { fatd: 'FATD · Processo', prorrogacao: 'Requerimento · Informação nº', adiantamento13: 'Requerimento · Adiantamento de 13º', compensacao: 'Requerimento · Compensação pecuniária nº', nadaconsta: 'Documento · Nada consta nº', aditamento: 'Documento · Boletim Nr', pernoite: 'Documento · Boletim Nr' } as const;
 
 export function DocumentViewer({ doc, onClose, canEdit, onEdit, onDelete, editingBy }: Props) {
   const paper = useMemo(() => {
